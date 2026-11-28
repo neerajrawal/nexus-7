@@ -2,10 +2,9 @@
 // Streams a chat completion from Gemini Flash-Lite back to the browser.
 // Supports multi-modal "contents" (text + inline images/files).
 //
-// Key resolution: if a GEMINI_API_KEY environment variable is set on the
-// Vercel project, it's used for every request (one shared key for all
-// signed-in users). Otherwise each request must include its own apiKey,
-// supplied by the client from the Settings dialog.
+// The API key comes only from the GEMINI_API_KEY environment variable set in
+// the Vercel project (Settings > Environment Variables). It is never sent by
+// or shown to the browser.
 
 // Free-tier friendly, stable models. The 3.8 Flash model only allows ~20 free requests/day
 // and is often overloaded; Flash-Lite allows ~500/day. If the first model is overloaded
@@ -20,10 +19,10 @@ export async function POST(request) {
     return json({ error: { message: 'Invalid JSON body' } }, 400);
   }
 
-  const apiKey = process.env.GEMINI_API_KEY || body.apiKey;
+  const apiKey = process.env.GEMINI_API_KEY;
   const { system, contents } = body;
 
-  if (!apiKey) return json({ error: { message: 'Missing apiKey' } }, 400);
+  if (!apiKey) return json({ error: { message: 'Missing apiKey: set GEMINI_API_KEY in Vercel environment variables' } }, 400);
   if (!Array.isArray(contents) || contents.length === 0) {
     return json({ error: { message: 'Missing contents' } }, 400);
   }

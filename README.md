@@ -34,10 +34,7 @@ Two things you need before this works: a **Firebase project** (for sign-in + sto
 
 Go to [aistudio.google.com/apikey](https://aistudio.google.com/apikey), sign in, and create a key.
 
-You have two options for how it's used:
-
-- **Each person uses their own key** (default): everyone who signs in pastes their own key into **Settings** in the app. Nothing is stored on the server.
-- **One shared key for everyone**: set an environment variable named `GEMINI_API_KEY` in your Vercel project (Project → Settings → Environment Variables) with your key as the value. The server will use it automatically and signed-in users won't need to enter their own.
+Set an environment variable named `GEMINI_API_KEY` in your Vercel project (Project → Settings → Environment Variables) with your key as the value, then redeploy. The server uses it for every request; the app has no key box and visitors never see the key.
 
 ## 3. Deploy / redeploy to Vercel
 
@@ -58,6 +55,6 @@ No build step, no `npm install` needed — it's a static `index.html` plus one s
 
 - Attachments are capped at **4 MB per file, 3 files per message** (Vercel's request body limit is a few MB). Images and PDFs are sent directly to Gemini; other text-like files (`.txt`, `.md`, `.csv`, `.json`) are read as plain text and included in the prompt.
 - Attachments are **not** saved to Firestore (only their file names are, for display) — only text messages persist across devices. Each attachment is used for that one request.
-- If someone signs in without entering a Gemini key and no shared `GEMINI_API_KEY` is set, the app will prompt them to add one in Settings.
+- If `GEMINI_API_KEY` isn't set on Vercel, chat replies with a "service isn't set up" message.
 
 The Grok (xAI) version of this app is preserved on the `grok` branch.
