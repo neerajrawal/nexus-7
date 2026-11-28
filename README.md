@@ -1,12 +1,12 @@
-# NEXUS-7 — Vercel edition (Firebase + Gemini 3.8 Flash)
+# NEXUS-7 — Vercel edition (Firebase + Grok)
 
 What's in this version:
 - **Sign-in required** — Google Sign-In or email/password, via Firebase Authentication.
 - **Chats synced across devices** — stored in Firestore instead of the browser.
-- **Image & document attachments** — attach a photo, PDF, or text file; it's sent straight to Gemini 3.8 Flash as part of the request.
+- **Image & document attachments** — attach a photo or text file; it's sent straight to Grok as part of the request.
 - **Friendlier look** — same dark theme, plain-language UI.
 
-Two things you need before this works: a **Firebase project** (for sign-in + storage) and a **Gemini API key** (for the AI replies).
+Two things you need before this works: a **Firebase project** (for sign-in + storage) and a **Grok (xAI) API key** (for the AI replies).
 
 ## 1. Set up Firebase
 
@@ -30,14 +30,14 @@ Two things you need before this works: a **Firebase project** (for sign-in + sto
    (These values are meant to be public — they identify your project, they're not secret keys.)
 8. Once deployed (step 3 below), go back to **Authentication → Settings → Authorized domains** in Firebase and add your Vercel domain (e.g. `nexus-7-phi.vercel.app`), or sign-in will fail with an "unauthorized domain" error.
 
-## 2. Get a Gemini API key
+## 2. Get a Grok (xAI) API key
 
-Go to [aistudio.google.com/apikey](https://aistudio.google.com/apikey), sign in, and create a key.
+Go to [console.x.ai](https://console.x.ai), sign in, and create an API key (starts with `xai-`).
 
 You have two options for how it's used:
 
 - **Each person uses their own key** (default): everyone who signs in pastes their own key into **Settings** in the app. Nothing is stored on the server.
-- **One shared key for everyone**: set an environment variable named `GEMINI_API_KEY` in your Vercel project (Project → Settings → Environment Variables) with your key as the value. The server will use it automatically and signed-in users won't need to enter their own.
+- **One shared key for everyone**: set an environment variable named `XAI_API_KEY` in your Vercel project (Project → Settings → Environment Variables) with your key as the value. The server will use it automatically and signed-in users won't need to enter their own.
 
 ## 3. Deploy / redeploy to Vercel
 
@@ -56,6 +56,10 @@ No build step, no `npm install` needed — it's a static `index.html` plus one s
 
 ## Notes & limits
 
-- Attachments are capped at **4 MB per file, 3 files per message** (Vercel's request body limit is a few MB). Images and PDFs are sent directly to Gemini; other text-like files (`.txt`, `.md`, `.csv`, `.json`) are read as plain text and included in the prompt.
+- Attachments are capped at **4 MB per file, 3 files per message** (Vercel's request body limit is a few MB). Images are sent directly to Grok (PDFs are not supported); other text-like files (`.txt`, `.md`, `.csv`, `.json`) are read as plain text and included in the prompt.
 - Attachments are **not** saved to Firestore (only their file names are, for display) — only text messages persist across devices. Each attachment is used for that one request.
-- If someone signs in without entering a Gemini key and no shared `GEMINI_API_KEY` is set, the app will prompt them to add one in Settings.
+- If someone signs in without entering a Grok key and no shared `XAI_API_KEY` is set, the app will prompt them to add one in Settings.
+
+## Switching models
+
+The default model is `grok-4.7`; override it with a `XAI_MODEL` environment variable in Vercel. The original Gemini 3.8 Flash version of this app is preserved on the `gemini` branch.

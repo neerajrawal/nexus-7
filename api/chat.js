@@ -1,13 +1,15 @@
 // Vercel Function: POST /api/chat
-// Streams a chat completion from Gemini 3.8 Flash back to the browser.
-// Supports multi-modal "contents" (text + inline images/files).
+// Streams a chat completion from xAI Grok back to the browser.
+// Uses xAI's OpenAI-compatible Chat Completions API.
 //
-// Key resolution: if a GEMINI_API_KEY environment variable is set on the
+// Key resolution: if an XAI_API_KEY environment variable is set on the
 // Vercel project, it's used for every request (one shared key for all
-// signed-in users). Otherwise each request must include its own apiKey,
-// supplied by the client from the Settings dialog.
+// users). Otherwise each request must include its own apiKey, supplied by
+// the client from the Settings dialog.
+//
+// (The Gemini version of this file lives on the `gemini` branch.)
 
-const MODEL = 'gemini-3.8-flash';
+const MODEL = process.env.XAI_MODEL || 'grok-4.7';
 
 export async function POST(request) {
   let body;
@@ -17,35 +19,31 @@ export async function POST(request) {
     return json({ error: { message: 'Invalid JSON body' } }, 400);
   }
 
-  const apiKey = process.env.GEMINI_API_KEY || body.apiKey;
-  const { system, contents } = body;
+  const apiKey = process.env.XAI_API_KEY || body.apiKey;
+  const { system, messages } = body;
 
   if (!apiKey) return json({ error: { message: 'Missing apiKey' } }, 400);
-  if (!Array.isArray(contents) || contents.length === 0) {
-    return json({ error: { message: 'Missing contents' } }, 400);
+  if (!Array.isArray(messages) || messages.length === 0) {
+    return json({ error: { message: 'Missing messages' } }, 400);
   }
+
+  const fullMessages = system ? [{ role: 'system', content: system }, ...messages] : messages;
 
   let upstream;
   try {
-    upstream = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:streamGenerateContent?alt=sse`,
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-goog-api-key': apiKey,
-        },
-        body: JSON.stringify({
-          contents,
-          systemInstruction: system ? { parts: [{ text: system }] } : undefined,
-        }),
-      }
-    );
+    upstream = await fetch('https://api.x.ai/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({ model: MODEL, messages: fullMessages, stream: true }),
+    });
   } catch (e) {
-    return json({ error: { message: 'Could not reach Gemini API: ' + e.message } }, 502);
+    return json({ error: { message: 'Could not reach xAI API: ' + e.message } }, 502);
   }
 
-  // On error Gemini returns plain JSON (not SSE) — forward it as-is, status included.
+  // On error xAI returns plain JSON (not SSE) — forward it as-is, status included.
   return new Response(upstream.body, {
     status: upstream.status,
     headers: {
