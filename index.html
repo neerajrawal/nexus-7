@@ -89,7 +89,7 @@
           </button>
           <div>
             <h1 id="current-session-title" class="font-semibold text-white text-sm">New chat</h1>
-            <p class="text-xs text-nexus-muted">Powered by Grok</p>
+            <p class="text-xs text-nexus-muted">Powered by Gemini</p>
           </div>
         </div>
         <button id="settings-btn" class="p-2.5 rounded-xl bg-nexus-border/50 hover:bg-nexus-border text-nexus-muted hover:text-nexus-accent transition-colors flex items-center space-x-2" title="Settings">
@@ -112,7 +112,7 @@
               <button id="attach-btn" aria-label="Attach a file" title="Attach an image or document" class="p-1.5 text-nexus-muted hover:text-nexus-accent rounded-lg hover:bg-nexus-border/50 transition-colors">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"/></svg>
               </button>
-              <input id="file-input" type="file" multiple accept="image/*,text/plain,text/markdown,text/csv,application/json,.md,.csv,.txt,.json" class="hidden">
+              <input id="file-input" type="file" multiple accept="image/*,application/pdf,text/plain,text/markdown,text/csv,application/json,.md,.csv,.txt,.json" class="hidden">
               <button id="send-btn" disabled aria-label="Send message" class="px-4 py-2 bg-nexus-accent hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:opacity-40 text-white font-medium rounded-xl text-xs flex items-center space-x-2 transition-all">
                 <span id="send-btn-label">Send</span>
                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
@@ -136,8 +136,8 @@
           <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
         </button>
       </div>
-      <label class="block text-xs uppercase tracking-wide text-nexus-muted mb-2">Grok (xAI) API key</label>
-      <input type="password" id="api-key-input" placeholder="xai-..." class="w-full bg-nexus-bg border border-nexus-border rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-nexus-accent transition-colors">
+      <label class="block text-xs uppercase tracking-wide text-nexus-muted mb-2">Gemini API key</label>
+      <input type="password" id="api-key-input" placeholder="AIza..." class="w-full bg-nexus-bg border border-nexus-border rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-nexus-accent transition-colors">
       <p class="text-[11px] text-nexus-muted mt-1.5">Stored only in this browser. Sent to our server, which forwards it to Google over HTTPS — it's never stored anywhere else. If this app already has a shared key configured, you can leave this blank.</p>
       <div class="mt-6 flex justify-end space-x-3">
         <button id="cancel-settings-btn" class="px-4 py-2.5 bg-nexus-border text-nexus-text font-medium rounded-xl text-xs hover:bg-nexus-border/80 transition-all">Cancel</button>
@@ -451,7 +451,7 @@
     const files = Array.from(fileList).slice(0, room);
     for (const file of files) {
       if (file.size > MAX_FILE_BYTES) { attachErrorEl.textContent = `"${file.name}" is too large (max 4\u00a0MB).`; continue; }
-      const isInline = file.type.startsWith('image/');
+      const isInline = file.type.startsWith('image/') || file.type === 'application/pdf';
       try {
         if (isInline) {
           const dataBase64 = await readFileAsBase64(file);
@@ -491,12 +491,12 @@
   sendBtn.addEventListener('click', () => { if (busy) { abortCtl?.abort(); } else { handleSendMessage(); } });
 
   // ---- Settings modal ----
-  apiKeyInput.value = localStorage.getItem('nexus_xai_api_key') || '';
+  apiKeyInput.value = localStorage.getItem('nexus_gemini_api_key') || '';
   document.getElementById('settings-btn').addEventListener('click', () => settingsModal.classList.remove('hidden'));
   document.getElementById('close-modal-btn').addEventListener('click', () => settingsModal.classList.add('hidden'));
   document.getElementById('cancel-settings-btn').addEventListener('click', () => settingsModal.classList.add('hidden'));
   document.getElementById('save-settings-btn').addEventListener('click', () => {
-    localStorage.setItem('nexus_xai_api_key', apiKeyInput.value.trim());
+    localStorage.setItem('nexus_gemini_api_key', apiKeyInput.value.trim());
     settingsModal.classList.add('hidden');
   });
 
@@ -567,10 +567,10 @@
     }
 
     const attachmentsForRequest = pendingAttachments.map(a => a.kind === 'inline'
-      ? { type: 'image_url', image_url: { url: `data:${a.mimeType};base64,${a.dataBase64}` } }
-      : { type: 'text', text: `--- Attached file: ${a.name} ---\n${a.content}\n--- end of ${a.name} ---` });
+      ? { inlineData: { mimeType: a.mimeType, data: a.dataBase64 } }
+      : { text: `--- Attached file: ${a.name} ---\n${a.content}\n--- end of ${a.name} ---` });
     const attachmentMeta = pendingAttachments.map(a => ({ name: a.name, mimeType: a.mimeType }));
-    const currentUserParts = [...(text ? [{ type: 'text', text }] : []), ...attachmentsForRequest];
+    const currentUserParts = [...(text ? [{ text }] : []), ...attachmentsForRequest];
 
     cur.messages.push({ role: 'user', text, attachments: attachmentMeta });
     userInputEl.value = '';
@@ -581,7 +581,7 @@
     updateSendState();
     saveAndRender();
 
-    const apiKey = localStorage.getItem('nexus_xai_api_key') || '';
+    const apiKey = localStorage.getItem('nexus_gemini_api_key') || '';
 
     cur.messages.push({ role: 'model', text: '__typing__' });
     const replyIdx = cur.messages.length - 1;
@@ -593,21 +593,21 @@
 
     const history = cur.messages.slice(0, -1)
       .filter(m => !m.welcome)
-      .map(m => ({ role: m.role === 'user' ? 'user' : 'assistant', content: m.text || '' }));
-    history[history.length - 1] = { role: 'user', content: currentUserParts };
+      .map(m => ({ role: m.role === 'user' ? 'user' : 'model', parts: [{ text: m.text || '' }] }));
+    history[history.length - 1] = { role: 'user', parts: currentUserParts };
 
     try {
       const resp = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         signal: abortCtl.signal,
-        body: JSON.stringify({ apiKey, system: PERSONA, messages: history }),
+        body: JSON.stringify({ apiKey, system: PERSONA, contents: history }),
       });
 
       if (!resp.ok || !resp.body) {
         let errText = 'Something went wrong. Please try again.';
         try { const j = await resp.json(); errText = (j.error && j.error.message) || errText; } catch (e) {}
-        if (/missing apikey/i.test(errText)) { errText = 'Add a Grok (xAI) API key in Settings to start chatting.'; settingsModal.classList.remove('hidden'); }
+        if (/missing apikey/i.test(errText)) { errText = 'Add a Gemini API key in Settings to start chatting.'; settingsModal.classList.remove('hidden'); }
         cur.messages[replyIdx].text = errText;
         saveAndRender();
         return;
@@ -629,11 +629,13 @@
           if (!jsonStr) continue;
           let chunk;
           try { chunk = JSON.parse(jsonStr); } catch (e) { continue; }
-          const delta = chunk?.choices?.[0]?.delta?.content;
-          if (typeof delta === 'string' && delta) {
-            full += delta;
-            cur.messages[replyIdx].text = full;
-            renderCurrentChat();
+          const parts = chunk?.candidates?.[0]?.content?.parts || [];
+          for (const p of parts) {
+            if (typeof p.text === 'string') {
+              full += p.text;
+              cur.messages[replyIdx].text = full;
+              renderCurrentChat();
+            }
           }
         }
       }
